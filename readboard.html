@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Readboard — Read-along 英文朗讀器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#15171C;
+    --ink-2:#1D2027;
+    --ink-3:#22252D;
+    --paper:#F2EDE3;
+    --paper-dim:#9D978A;
+    --paper-faint:#5E5A52;
+    --amber:#E8A33D;
+    --amber-soft:rgba(232,163,61,0.18);
+    --slate:#5B6270;
+    --green:#7FAE8C;
+    --line:rgba(242,237,227,0.10);
+  }
+
+  *{box-sizing:border-box;}
+
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:48px 20px 140px;
+  }
+
+  .wrap{
+    width:100%;
+    max-width:760px;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    margin-bottom:32px;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--amber);
+    margin-bottom:10px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:7px;height:7px;
+    background:var(--amber);
+    border-radius:50%;
+    display:inline-block;
+  }
+  h1{
+    font-family:'Fraunces',serif;
+    font-optical-sizing:auto;
+    font-weight:600;
+    font-size:clamp(30px,5vw,44px);
+    margin:0 0 8px;
+    letter-spacing:-0.01em;
+    line-height:1.05;
+  }
+  .sub{
+    color:var(--paper-dim);
+    font-size:15px;
+    line-height:1.6;
+    max-width:60ch;
+  }
+
+  /* ---------- Manuscript input panel ---------- */
+  .manuscript{
+    background:var(--ink-2);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:4px;
+    margin-bottom:28px;
+  }
+  .manuscript.collapsed{
+    display:none;
+  }
+  .manuscript-inner{
+    border:1px dashed rgba(242,237,227,0.16);
+    border-radius:2px;
+    padding:22px;
+  }
+  textarea{
+    width:100%;
+    min-height:180px;
+    background:transparent;
+    border:none;
+    outline:none;
+    resize:vertical;
+    color:var(--paper);
+    font-family:'Fraunces',serif;
+    font-size:18px;
+    line-height:1.75;
+    font-weight:400;
+  }
+  textarea::placeholder{
+    color:var(--slate);
+    font-family:'Inter',sans-serif;
+    font-size:15px;
+  }
+  .manuscript-foot{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:14px;
+    padding-top:14px;
+    border-top:1px solid var(--line);
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--slate);
+  }
+
+  button{
+    font-family:'Inter',sans-serif;
+    cursor:pointer;
+    border:none;
+  }
+  .load-btn{
+    background:var(--amber);
+    color:var(--ink);
+    font-weight:600;
+    font-size:13px;
+    padding:10px 20px;
+    border-radius:3px;
+    letter-spacing:0.01em;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .load-btn:hover{transform:translateY(-1px); box-shadow:0 4px 14px rgba(232,163,61,0.25);}
+  .load-btn:disabled{
+    background:var(--slate);
+    color:var(--ink-2);
+    cursor:not-allowed;
+    transform:none;
+    box-shadow:none;
+  }
+  .edit-link{
+    background:transparent;
+    color:var(--slate);
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.04em;
+    text-decoration:underline;
+    text-underline-offset:3px;
+    padding:0;
+    transition:color .15s ease;
+  }
+  .edit-link:hover{ color:var(--paper-dim); }
+
+  /* ---------- Page header bar (shown once loaded) ---------- */
+  .page-bar{
+    display:none;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+  }
+  .page-bar.show{ display:flex; }
+  .page-bar .meta{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11.5px;
+    color:var(--slate);
+    letter-spacing:0.04em;
+  }
+
+  /* ---------- The Read-along Page (signature element) ---------- */
+  .page-frame{
+    display:none;
+    background:var(--ink-2);
+    border:1px solid var(--line);
+    border-radius:8px;
+    box-shadow:0 30px 60px -30px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.02);
+    overflow:hidden;
+  }
+  .page-frame.show{ display:block; }
+
+  .page-scroll{
+    max-height:62vh;
+    overflow-y:auto;
+    padding:44px 48px;
+    scroll-behavior:smooth;
+  }
+  .page-scroll::-webkit-scrollbar{ width:8px; }
+  .page-scroll::-webkit-scrollbar-track{ background:transparent; }
+  .page-scroll::-webkit-scrollbar-thumb{ background:rgba(242,237,227,0.12); border-radius:8px; }
+
+  .prose{
+    font-family:'Fraunces',serif;
+    font-weight:400;
+    font-size:clamp(19px,2.6vw,22px);
+    line-height:1.95;
+    color:var(--paper-faint);
+  }
+  .prose p{
+    margin:0 0 1.5em;
+  }
+  .prose p:last-child{ margin-bottom:0; }
+
+  .prose .word{
+    transition:color .12s ease, background .12s ease;
+    border-radius:4px;
+    padding:0.5px 2px;
+  }
+  .prose .word.read{
+    color:var(--paper);
+  }
+  .prose .word.current{
+    color:var(--ink);
+    background:var(--amber);
+    font-weight:500;
+    box-shadow:0 2px 8px rgba(232,163,61,0.35);
+  }
+
+  .prose .sentence.active-sentence{
+    color:var(--paper);
+  }
+
+  .page-empty{
+    font-family:'JetBrains Mono',monospace;
+    color:var(--slate);
+    font-size:14px;
+    text-align:center;
+    padding:60px 20px;
+  }
+
+  /* ---------- Sticky control rail ---------- */
+  .rail-dock{
+    position:sticky;
+    bottom:0;
+    margin-top:0;
+  }
+  .rail{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:14px;
+    padding:16px 18px;
+    background:var(--ink-3);
+    border:1px solid var(--line);
+    border-top:1px solid var(--line);
+    border-radius:0 0 8px 8px;
+  }
+
+  .transport{
+    display:flex;
+    gap:8px;
+  }
+  .icon-btn{
+    width:42px;height:42px;
+    border-radius:50%;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--paper);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:background .15s ease, border-color .15s ease;
+    flex-shrink:0;
+  }
+  .icon-btn:hover{
+    background:rgba(242,237,227,0.06);
+    border-color:rgba(242,237,227,0.3);
+  }
+  .icon-btn.primary{
+    background:var(--amber);
+    border-color:var(--amber);
+    color:var(--ink);
+  }
+  .icon-btn.primary:hover{ background:#f0b258; }
+  .icon-btn:disabled{ opacity:0.35; cursor:not-allowed; }
+  .icon-btn svg{width:18px;height:18px;}
+
+  .divider{
+    width:1px;
+    height:26px;
+    background:var(--line);
+  }
+
+  .field{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--slate);
+  }
+  select, input[type=range]{ accent-color:var(--amber); }
+  select{
+    background:var(--ink);
+    color:var(--paper);
+    border:1px solid var(--line);
+    border-radius:3px;
+    padding:7px 8px;
+    font-family:'Inter',sans-serif;
+    font-size:12.5px;
+    max-width:160px;
+  }
+  input[type=range]{ width:84px; }
+  .speed-val{ color:var(--paper); min-width:34px; display:inline-block; }
+
+  .status-pill{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11.5px;
+    color:var(--slate);
+    margin-left:auto;
+  }
+  .status-pill .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--slate);
+    transition:background .2s ease;
+  }
+  .status-pill.playing .dot{
+    background:var(--green);
+    box-shadow:0 0 8px rgba(127,174,140,0.7);
+    animation:pulse 1.1s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+  /* progress thread along top of page */
+  .progress-thread{
+    height:3px;
+    background:var(--ink-3);
+    position:relative;
+    overflow:hidden;
+  }
+  .progress-thread-fill{
+    position:absolute;
+    inset:0;
+    width:0%;
+    background:var(--amber);
+    transition:width .15s linear;
+  }
+
+  footer{
+    margin-top:24px;
+    text-align:center;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11.5px;
+    color:var(--slate);
+    letter-spacing:0.04em;
+  }
+
+  @media (max-width:560px){
+    .page-scroll{ padding:30px 22px; }
+    .rail{ justify-content:flex-start; }
+    .status-pill{ margin-left:0; width:100%; justify-content:flex-end; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Readboard · Read-along</div>
+    <h1>跟著文字一起讀</h1>
+    <p class="sub">貼上英文文章，按下播放。文章保持原本排版，唸到哪個字，那個字就會亮起來 — 像有聲書一樣跟讀。</p>
+  </header>
+
+  <div class="manuscript" id="manuscript">
+    <div class="manuscript-inner">
+      <textarea id="articleInput" placeholder="在這裡貼上英文文章……
+
+例如：
+The history of flight begins not with the Wright brothers, but with centuries of dreamers who watched birds and wondered if humans could do the same.
+
+You can paste multiple paragraphs — they'll keep their original line breaks."></textarea>
+    </div>
+    <div class="manuscript-foot">
+      <span id="wordCount">0 words</span>
+      <button class="load-btn" id="loadBtn">開始 Read-along →</button>
+    </div>
+  </div>
+
+  <div class="page-bar" id="pageBar">
+    <span class="meta" id="pageMeta">0 words</span>
+    <button class="edit-link" id="editBtn">← 編輯文章</button>
+  </div>
+
+  <div class="page-frame" id="pageFrame">
+    <div class="progress-thread"><div class="progress-thread-fill" id="progressFill"></div></div>
+    <div class="page-scroll" id="pageScroll">
+      <div class="page-empty" id="pageEmptyMsg" style="display:none;">尚未載入文章</div>
+      <div class="prose" id="prose"></div>
+    </div>
+
+    <div class="rail-dock">
+      <div class="rail">
+        <div class="transport">
+          <button class="icon-btn primary" id="playBtn" title="播放">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button class="icon-btn" id="pauseBtn" disabled title="暫停">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+          </button>
+          <button class="icon-btn" id="stopBtn" disabled title="停止">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>
+          </button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <span>語音</span>
+          <select id="voiceSelect"></select>
+        </div>
+
+        <div class="field">
+          <span>速度</span>
+          <input type="range" id="rateSlider" min="0.5" max="1.8" step="0.1" value="1">
+          <span class="speed-val" id="rateVal">1.0x</span>
+        </div>
+
+        <div class="status-pill" id="statusPill">
+          <span class="dot"></span>
+          <span id="statusText">尚未開始</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>使用瀏覽器內建 Web Speech API · 完全離線運作，文字不會上傳到任何伺服器</footer>
+</div>
+
+<script>
+(function(){
+  const articleInput = document.getElementById('articleInput');
+  const loadBtn = document.getElementById('loadBtn');
+  const wordCountEl = document.getElementById('wordCount');
+  const manuscript = document.getElementById('manuscript');
+  const pageBar = document.getElementById('pageBar');
+  const pageMeta = document.getElementById('pageMeta');
+  const editBtn = document.getElementById('editBtn');
+
+  const pageFrame = document.getElementById('pageFrame');
+  const pageScroll = document.getElementById('pageScroll');
+  const prose = document.getElementById('prose');
+  const progressFill = document.getElementById('progressFill');
+
+  const playBtn = document.getElementById('playBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const voiceSelect = document.getElementById('voiceSelect');
+  const rateSlider = document.getElementById('rateSlider');
+  const rateVal = document.getElementById('rateVal');
+
+  const statusPill = document.getElementById('statusPill');
+  const statusText = document.getElementById('statusText');
+
+  let words = [];          // word strings in reading order
+  let charOffsets = [];    // start char index of each word within fullText
+  let fullText = '';
+  let utterance = null;
+  const synth = window.speechSynthesis;
+  let voices = [];
+  let isPaused = false;
+  let hasLoaded = false;
+
+  let usingBoundaryEvents = false;
+  let boundaryFiredOnce = false;
+  let fallbackTimer = null;
+  let fallbackIdx = -1;
+  let speechStartTime = 0;
+  let currentRate = 1;
+  let wordStartMs = [];
+
+  const supported = !!synth;
+  if(!supported){
+    statusText.textContent = '此瀏覽器不支援語音朗讀';
+    loadBtn.disabled = true;
+  }
+
+  // ---------- word count ----------
+  articleInput.addEventListener('input', () => {
+    const t = articleInput.value.trim();
+    const n = t ? t.split(/\s+/).length : 0;
+    wordCountEl.textContent = n + ' words';
+  });
+
+  // ---------- voices ----------
+  function populateVoices(){
+    voices = synth.getVoices().filter(v => v.lang.startsWith('en'));
+    if(voices.length === 0) voices = synth.getVoices();
+    voiceSelect.innerHTML = '';
+    voices.forEach((v, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = `${v.name} (${v.lang})`;
+      voiceSelect.appendChild(opt);
+    });
+    const preferredIdx = voices.findIndex(v => /en-US|en_GB|en-GB/.test(v.lang));
+    if(preferredIdx >= 0) voiceSelect.value = preferredIdx;
+  }
+  if(supported){
+    populateVoices();
+    synth.onvoiceschanged = populateVoices;
+  }
+
+  rateSlider.addEventListener('input', () => {
+    rateVal.textContent = parseFloat(rateSlider.value).toFixed(1) + 'x';
+  });
+
+  // ---------- load / edit toggling ----------
+  loadBtn.addEventListener('click', () => {
+    const text = articleInput.value.trim();
+    if(!text){ articleInput.focus(); return; }
+    loadArticle(text);
+  });
+
+  editBtn.addEventListener('click', () => {
+    stopSpeech();
+    manuscript.classList.remove('collapsed');
+    pageBar.classList.remove('show');
+    pageFrame.classList.remove('show');
+    articleInput.focus();
+  });
+
+  function loadArticle(text){
+    stopSpeech();
+    fullText = text;
+
+    // Split into paragraphs (preserve blank-line breaks), then tokenize words
+    // while building a global char-offset map against fullText for sync.
+    words = [];
+    charOffsets = [];
+
+    const paragraphs = text.split(/\n{2,}|\r\n{2,}/).map(p => p.trim()).filter(Boolean);
+    // If user only used single line breaks, treat each non-empty line as its own paragraph
+    const effectiveParagraphs = paragraphs.length > 1 ? paragraphs
+      : text.split(/\n/).map(p => p.trim()).filter(Boolean);
+
+    prose.innerHTML = '';
+    let globalWordIndex = 0;
+    let cursor = 0; // tracks position within fullText as we scan
+
+    effectiveParagraphs.forEach(paraText => {
+      const pEl = document.createElement('p');
+      const re = /\S+/g;
+      let m;
+      const localOffsetBase = fullText.indexOf(paraText, cursor);
+      const base = localOffsetBase >= 0 ? localOffsetBase : cursor;
+
+      while((m = re.exec(paraText)) !== null){
+        const wordText = m[0];
+        const globalOffset = base + m.index;
+
+        words.push(wordText);
+        charOffsets.push(globalOffset);
+
+        const span = document.createElement('span');
+        span.className = 'word';
+        span.textContent = wordText;
+        span.dataset.idx = globalWordIndex;
+        pEl.appendChild(span);
+        pEl.appendChild(document.createTextNode(' '));
+
+        globalWordIndex++;
+      }
+      prose.appendChild(pEl);
+      cursor = base + paraText.length;
+    });
+
+    hasLoaded = words.length > 0;
+    playBtn.disabled = !hasLoaded;
+    pageMeta.textContent = `${words.length} words`;
+
+    manuscript.classList.add('collapsed');
+    pageBar.classList.add('show');
+    pageFrame.classList.add('show');
+    progressFill.style.width = '0%';
+    statusText.textContent = hasLoaded ? '準備朗讀' : '尚未開始';
+
+    window.scrollTo({top: pageFrame.offsetTop - 20, behavior:'smooth'});
+  }
+
+  // ---------- highlight ----------
+  function clearHighlights(){
+    prose.querySelectorAll('.word').forEach(s => s.classList.remove('current','read'));
+  }
+
+  let lastScrolledIdx = -1;
+  function highlightWord(idx){
+    const spans = prose.querySelectorAll('.word');
+    if(!spans[idx]) return;
+
+    for(let i=0;i<spans.length;i++){
+      spans[i].classList.remove('current');
+      if(i < idx) spans[i].classList.add('read');
+      else if(i > idx) spans[i].classList.remove('read');
+    }
+    spans[idx].classList.add('current');
+    spans[idx].classList.remove('read');
+
+    progressFill.style.width = `${((idx+1)/words.length)*100}%`;
+
+    // gentle auto-scroll: keep current word roughly in the upper-middle third
+    if(idx !== lastScrolledIdx){
+      lastScrolledIdx = idx;
+      const wordEl = spans[idx];
+      const scrollBox = pageScroll;
+      const boxRect = scrollBox.getBoundingClientRect();
+      const wordRect = wordEl.getBoundingClientRect();
+      const relTop = wordRect.top - boxRect.top;
+      const threshold = boxRect.height * 0.55;
+      if(relTop > threshold || relTop < 40){
+        const target = scrollBox.scrollTop + (relTop - boxRect.height * 0.35);
+        scrollBox.scrollTo({top: target, behavior:'smooth'});
+      }
+    }
+  }
+
+  // ---------- timing engine ----------
+  function findWordIndexByCharIndex(charIndex){
+    let lo = 0, hi = charOffsets.length - 1, ans = 0;
+    while(lo <= hi){
+      const mid = (lo + hi) >> 1;
+      if(charOffsets[mid] <= charIndex){ ans = mid; lo = mid + 1; }
+      else { hi = mid - 1; }
+    }
+    return ans;
+  }
+
+  function computeWordTiming(){
+    wordStartMs = [];
+    let t = 0;
+    const MS_PER_CHAR = 58;
+    const MS_PER_WORD_GAP = 60;
+    words.forEach(w => {
+      wordStartMs.push(t);
+      const punctuationPause = /[,.;:!?]$/.test(w) ? 180 : 0;
+      t += w.length * MS_PER_CHAR + MS_PER_WORD_GAP + punctuationPause;
+    });
+  }
+
+  function clearFallbackTimer(){
+    if(fallbackTimer){ clearInterval(fallbackTimer); fallbackTimer = null; }
+  }
+
+  function startFallbackTimer(){
+    clearFallbackTimer();
+    fallbackIdx = -1;
+    fallbackTimer = setInterval(() => {
+      if(usingBoundaryEvents) return;
+      const elapsed = (performance.now() - speechStartTime) * currentRate;
+      let idx = fallbackIdx;
+      while(idx + 1 < wordStartMs.length && wordStartMs[idx + 1] <= elapsed){ idx++; }
+      if(idx !== fallbackIdx && idx >= 0){
+        fallbackIdx = idx;
+        highlightWord(idx);
+      }
+    }, 70);
+  }
+
+  function startSpeech(){
+    if(!hasLoaded) return;
+
+    if(isPaused && utterance){
+      synth.resume();
+      isPaused = false;
+      setPlayingUI(true);
+      if(!usingBoundaryEvents){
+        speechStartTime = performance.now() - (wordStartMs[Math.max(fallbackIdx,0)] || 0) / currentRate;
+      }
+      return;
+    }
+
+    synth.cancel();
+    clearFallbackTimer();
+
+    utterance = new SpeechSynthesisUtterance(fullText);
+    const vIdx = voiceSelect.value;
+    if(voices[vIdx]) utterance.voice = voices[vIdx];
+    currentRate = parseFloat(rateSlider.value);
+    utterance.rate = currentRate;
+    utterance.lang = (voices[vIdx] && voices[vIdx].lang) || 'en-US';
+
+    usingBoundaryEvents = false;
+    boundaryFiredOnce = false;
+    computeWordTiming();
+
+    utterance.onboundary = (e) => {
+      if(e.name === 'word' || e.name === undefined || e.charIndex !== undefined){
+        if(!boundaryFiredOnce){
+          boundaryFiredOnce = true;
+          usingBoundaryEvents = true;
+          clearFallbackTimer();
+        }
+        const idx = findWordIndexByCharIndex(e.charIndex);
+        fallbackIdx = idx;
+        highlightWord(idx);
+      }
+    };
+
+    utterance.onstart = () => {
+      setPlayingUI(true);
+      speechStartTime = performance.now();
+      setTimeout(() => {
+        if(!boundaryFiredOnce) startFallbackTimer();
+      }, 400);
+    };
+
+    utterance.onend = () => {
+      clearFallbackTimer();
+      setPlayingUI(false);
+      statusText.textContent = '朗讀完成';
+      const spans = prose.querySelectorAll('.word');
+      spans.forEach(s => { s.classList.remove('current'); s.classList.add('read'); });
+      progressFill.style.width = '100%';
+    };
+
+    utterance.onerror = () => {
+      clearFallbackTimer();
+      setPlayingUI(false);
+      statusText.textContent = '發生錯誤，請重試';
+    };
+
+    synth.speak(utterance);
+  }
+
+  function pauseSpeech(){
+    if(synth.speaking && !synth.paused){
+      synth.pause();
+      isPaused = true;
+      clearFallbackTimer();
+      setPlayingUI(false, true);
+    }
+  }
+
+  function stopSpeech(){
+    synth.cancel();
+    clearFallbackTimer();
+    isPaused = false;
+    usingBoundaryEvents = false;
+    boundaryFiredOnce = false;
+    fallbackIdx = -1;
+    lastScrolledIdx = -1;
+    setPlayingUI(false);
+    clearHighlights();
+    progressFill.style.width = '0%';
+    statusText.textContent = hasLoaded ? '已停止' : '尚未開始';
+  }
+
+  function setPlayingUI(playing, paused){
+    statusPill.classList.toggle('playing', playing);
+    playBtn.disabled = playing || !hasLoaded;
+    pauseBtn.disabled = !playing;
+    stopBtn.disabled = !(playing || paused);
+    if(playing) statusText.textContent = '朗讀中';
+    else if(paused) statusText.textContent = '已暫停';
+  }
+
+  playBtn.addEventListener('click', startSpeech);
+  pauseBtn.addEventListener('click', pauseSpeech);
+  stopBtn.addEventListener('click', stopSpeech);
+
+  window.addEventListener('beforeunload', () => { synth.cancel(); });
+
+})();
+</script>
+
+</body>
+</html>
