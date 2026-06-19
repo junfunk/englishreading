@@ -8,17 +8,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --ink:#15171C;
-    --ink-2:#1D2027;
-    --ink-3:#22252D;
-    --paper:#F2EDE3;
-    --paper-dim:#9D978A;
-    --paper-faint:#5E5A52;
+    --ink:#FFFFFF;
+    --ink-2:#F7F6F3;
+    --ink-3:#EFEDE7;
+    --paper:#15171C;
+    --paper-dim:#5B564C;
+    --paper-faint:#15171C;
     --amber:#E8A33D;
     --amber-soft:rgba(232,163,61,0.18);
-    --slate:#5B6270;
-    --green:#7FAE8C;
-    --line:rgba(242,237,227,0.10);
+    --slate:#8B8576;
+    --green:#5C8A6C;
+    --line:rgba(21,23,28,0.12);
   }
 
   *{box-sizing:border-box;}
@@ -90,7 +90,7 @@
     display:none;
   }
   .manuscript-inner{
-    border:1px dashed rgba(242,237,227,0.16);
+    border:1px dashed rgba(21,23,28,0.18);
     border-radius:2px;
     padding:22px;
   }
@@ -131,7 +131,7 @@
   }
   .load-btn{
     background:var(--amber);
-    color:var(--ink);
+    color:var(--paper);
     font-weight:600;
     font-size:13px;
     padding:10px 20px;
@@ -181,7 +181,7 @@
     background:var(--ink-2);
     border:1px solid var(--line);
     border-radius:8px;
-    box-shadow:0 30px 60px -30px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.02);
+    box-shadow:0 24px 48px -28px rgba(21,23,28,0.18);
     overflow:hidden;
   }
   .page-frame.show{ display:block; }
@@ -194,7 +194,7 @@
   }
   .page-scroll::-webkit-scrollbar{ width:8px; }
   .page-scroll::-webkit-scrollbar-track{ background:transparent; }
-  .page-scroll::-webkit-scrollbar-thumb{ background:rgba(242,237,227,0.12); border-radius:8px; }
+  .page-scroll::-webkit-scrollbar-thumb{ background:rgba(21,23,28,0.14); border-radius:8px; }
 
   .prose{
     font-family:'Fraunces',serif;
@@ -209,18 +209,47 @@
   .prose p:last-child{ margin-bottom:0; }
 
   .prose .word{
-    transition:color .12s ease, background .12s ease;
-    border-radius:4px;
-    padding:0.5px 2px;
+    display:inline-block;
+    position:relative;
   }
-  .prose .word.read{
+
+  /* default (not-yet-reached) letter: full black from the start, no dimming */
+  .prose .letter{
     color:var(--paper);
+    opacity:1;
+    border:1px solid transparent;
+    border-radius:3px;
+    transition:color .05s linear, background .05s linear, border-color .12s ease;
   }
-  .prose .word.current{
-    color:var(--ink);
+
+  /* letters within the word currently being spoken: filled amber highlight */
+  .prose .word.current .letter.lit{
+    color:var(--paper);
     background:var(--amber);
+    border-color:var(--amber);
     font-weight:500;
-    box-shadow:0 2px 8px rgba(232,163,61,0.35);
+  }
+  /* the exact letter being spoken right now: slightly bigger pop */
+  .prose .word.current .letter.lit.tip{
+    box-shadow:0 2px 8px rgba(232,163,61,0.45);
+  }
+
+  /* once a word has been fully spoken: keep a lasting amber highlight per letter
+     as a permanent "already read" marker — fill stays amber, doesn't fade away */
+  .prose .word.read .letter{
+    color:var(--paper);
+    background:var(--amber);
+    border-color:var(--amber);
+  }
+
+  /* non-speakable words (e.g. Chinese) are skipped during narration —
+     show them plainly, never highlighted, no border, so it reads as
+     "always visible" rather than "waiting its turn" or "already read" */
+  .prose .word.non-speakable .letter,
+  .prose .word.non-speakable.read .letter{
+    color:var(--paper-dim);
+    background:transparent;
+    border-color:transparent;
   }
 
   .prose .sentence.active-sentence{
@@ -270,13 +299,13 @@
     flex-shrink:0;
   }
   .icon-btn:hover{
-    background:rgba(242,237,227,0.06);
-    border-color:rgba(242,237,227,0.3);
+    background:rgba(21,23,28,0.05);
+    border-color:rgba(21,23,28,0.25);
   }
   .icon-btn.primary{
     background:var(--amber);
     border-color:var(--amber);
-    color:var(--ink);
+    color:var(--paper);
   }
   .icon-btn.primary:hover{ background:#f0b258; }
   .icon-btn:disabled{ opacity:0.35; cursor:not-allowed; }
@@ -369,7 +398,7 @@
   <header>
     <div class="eyebrow">Readboard · Read-along</div>
     <h1>跟著文字一起讀</h1>
-    <p class="sub">貼上英文文章，按下播放。文章保持原本排版，唸到哪個字，那個字就會亮起來 — 像有聲書一樣跟讀。</p>
+    <p class="sub">貼上英文文章，按下右下角的開始按鈕，即可開始朗讀 (如有中文字則會跳過不會朗讀)。文章會保持原本的排版，朗讀到哪個字，哪個字就會即時亮起，像打字機逐字顯示一樣，讓你輕鬆跟著閱讀，就像在使用有聲書。</p>
   </header>
 
   <div class="manuscript" id="manuscript">
@@ -462,20 +491,19 @@ You can paste multiple paragraphs — they'll keep their original line breaks.">
   const statusPill = document.getElementById('statusPill');
   const statusText = document.getElementById('statusText');
 
-  let words = [];          // word strings in reading order
-  let charOffsets = [];    // start char index of each word within fullText
+  let words = [];          // { text, speakable } objects in reading order
+  let charOffsets = [];    // start char index of each word within fullText (display sync)
   let fullText = '';
+  let speechText = '';     // text actually sent to the speech engine (CJK words stripped)
+  let speechOffsetToWordIdx = []; // [{offset, idx}] mapping speechText offsets -> words[] index
   let utterance = null;
   const synth = window.speechSynthesis;
   let voices = [];
   let isPaused = false;
   let hasLoaded = false;
 
-  let usingBoundaryEvents = false;
-  let boundaryFiredOnce = false;
   let fallbackTimer = null;
   let fallbackIdx = -1;
-  let speechStartTime = 0;
   let currentRate = 1;
   let wordStartMs = [];
 
@@ -536,17 +564,25 @@ You can paste multiple paragraphs — they'll keep their original line breaks.">
 
     // Split into paragraphs (preserve blank-line breaks), then tokenize words
     // while building a global char-offset map against fullText for sync.
-    words = [];
-    charOffsets = [];
+    words = [];          // { text, speakable } in display order
+    charOffsets = [];    // kept for compatibility (display char offsets, unused for speech sync now)
+    speechText = '';     // text actually sent to the speech engine (CJK stripped)
+    speechOffsetToWordIdx = []; // parallel array: speechOffsets[i] -> word index in `words`
+
+    // a "word" counts as speakable if it contains at least one Latin letter or digit
+    // (so pure punctuation stays attached to its neighbor's speakability via the regex match itself)
+    const CJK_RE = /[\u3400-\u9FFF\u3040-\u30FF\uAC00-\uD7AF\uF900-\uFAFF]/;
+    const HAS_LATIN_RE = /[A-Za-z0-9]/;
 
     const paragraphs = text.split(/\n{2,}|\r\n{2,}/).map(p => p.trim()).filter(Boolean);
-    // If user only used single line breaks, treat each non-empty line as its own paragraph
     const effectiveParagraphs = paragraphs.length > 1 ? paragraphs
       : text.split(/\n/).map(p => p.trim()).filter(Boolean);
 
     prose.innerHTML = '';
     let globalWordIndex = 0;
-    let cursor = 0; // tracks position within fullText as we scan
+    let cursor = 0;
+    let speechCursor = 0;
+    const speechParts = [];
 
     effectiveParagraphs.forEach(paraText => {
       const pEl = document.createElement('p');
@@ -558,14 +594,26 @@ You can paste multiple paragraphs — they'll keep their original line breaks.">
       while((m = re.exec(paraText)) !== null){
         const wordText = m[0];
         const globalOffset = base + m.index;
+        const speakable = HAS_LATIN_RE.test(wordText) && !CJK_RE.test(wordText);
 
-        words.push(wordText);
+        words.push({ text: wordText, speakable });
         charOffsets.push(globalOffset);
 
+        if(speakable){
+          speechParts.push(wordText);
+          speechOffsetToWordIdx.push({ offset: speechCursor, idx: globalWordIndex });
+          speechCursor += wordText.length + 1; // +1 for the joining space
+        }
+
         const span = document.createElement('span');
-        span.className = 'word';
-        span.textContent = wordText;
+        span.className = 'word' + (speakable ? '' : ' non-speakable');
         span.dataset.idx = globalWordIndex;
+        for(const ch of wordText){
+          const letterSpan = document.createElement('span');
+          letterSpan.className = 'letter';
+          letterSpan.textContent = ch;
+          span.appendChild(letterSpan);
+        }
         pEl.appendChild(span);
         pEl.appendChild(document.createTextNode(' '));
 
@@ -575,43 +623,69 @@ You can paste multiple paragraphs — they'll keep their original line breaks.">
       cursor = base + paraText.length;
     });
 
-    hasLoaded = words.length > 0;
+    speechText = speechParts.join(' ');
+    const speakableCount = speechParts.length;
+
+    hasLoaded = words.length > 0 && speakableCount > 0;
     playBtn.disabled = !hasLoaded;
-    pageMeta.textContent = `${words.length} words`;
+    pageMeta.textContent = speakableCount < words.length
+      ? `${words.length} words · ${speakableCount} 個可朗讀`
+      : `${words.length} words`;
 
     manuscript.classList.add('collapsed');
     pageBar.classList.add('show');
     pageFrame.classList.add('show');
     progressFill.style.width = '0%';
-    statusText.textContent = hasLoaded ? '準備朗讀' : '尚未開始';
+    statusText.textContent = hasLoaded ? '準備朗讀'
+      : (words.length > 0 ? '沒有可朗讀的英文內容' : '尚未開始');
 
     window.scrollTo({top: pageFrame.offsetTop - 20, behavior:'smooth'});
   }
 
-  // ---------- highlight ----------
+  // ---------- highlight (letter-level, typewriter reveal) ----------
   function clearHighlights(){
-    prose.querySelectorAll('.word').forEach(s => s.classList.remove('current','read'));
+    prose.querySelectorAll('.word').forEach(w => w.classList.remove('current','read'));
+    prose.querySelectorAll('.letter').forEach(l => l.classList.remove('lit','tip'));
   }
 
   let lastScrolledIdx = -1;
-  function highlightWord(idx){
-    const spans = prose.querySelectorAll('.word');
-    if(!spans[idx]) return;
+  let lastWordIdx = -1;
 
-    for(let i=0;i<spans.length;i++){
-      spans[i].classList.remove('current');
-      if(i < idx) spans[i].classList.add('read');
-      else if(i > idx) spans[i].classList.remove('read');
+  // letterFraction: 0..1, how much of the current word's letters should be lit
+  function highlightLetters(wordIdx, letterFraction){
+    const wordSpans = prose.querySelectorAll('.word');
+    if(!wordSpans[wordIdx]) return;
+
+    if(wordIdx !== lastWordIdx){
+      for(let i=0;i<wordSpans.length;i++){
+        wordSpans[i].classList.remove('current');
+        if(i < wordIdx){
+          wordSpans[i].classList.add('read');
+          wordSpans[i].querySelectorAll('.letter').forEach(l => { l.classList.remove('lit','tip'); });
+        } else if(i > wordIdx){
+          wordSpans[i].classList.remove('read');
+          wordSpans[i].querySelectorAll('.letter').forEach(l => { l.classList.remove('lit','tip'); });
+        }
+      }
+      wordSpans[wordIdx].classList.add('current');
+      wordSpans[wordIdx].classList.remove('read');
+      lastWordIdx = wordIdx;
     }
-    spans[idx].classList.add('current');
-    spans[idx].classList.remove('read');
 
-    progressFill.style.width = `${((idx+1)/words.length)*100}%`;
+    const letters = wordSpans[wordIdx].querySelectorAll('.letter');
+    const litCount = Math.max(1, Math.min(letters.length, Math.ceil(letterFraction * letters.length)));
+    letters.forEach((l, i) => {
+      const shouldLight = i < litCount;
+      l.classList.toggle('lit', shouldLight);
+      l.classList.toggle('tip', i === litCount - 1 && shouldLight);
+    });
+
+    progressFill.style.width = `${((wordIdx + letterFraction)/words.length)*100}%`;
 
     // gentle auto-scroll: keep current word roughly in the upper-middle third
-    if(idx !== lastScrolledIdx){
-      lastScrolledIdx = idx;
-      const wordEl = spans[idx];
+    if(wordIdx !== lastScrolledIdx){
+      lastScrolledIdx = wordIdx;
+      const wordEl = wordSpans[wordIdx];
       const scrollBox = pageScroll;
       const boxRect = scrollBox.getBoundingClientRect();
       const wordRect = wordEl.getBoundingClientRect();
@@ -625,45 +699,90 @@ You can paste multiple paragraphs — they'll keep their original line breaks.">
   }
 
   // ---------- timing engine ----------
-  function findWordIndexByCharIndex(charIndex){
-    let lo = 0, hi = charOffsets.length - 1, ans = 0;
+  // Resolves a char-index within `speechText` (what's actually sent to the
+  // speech engine, with non-speakable/CJK words stripped out) back to the
+  // corresponding index in the full `words` display array.
+  function findWordIndexBySpeechCharIndex(charIndex){
+    if(speechOffsetToWordIdx.length === 0) return 0;
+    let lo = 0, hi = speechOffsetToWordIdx.length - 1, ans = 0;
     while(lo <= hi){
       const mid = (lo + hi) >> 1;
-      if(charOffsets[mid] <= charIndex){ ans = mid; lo = mid + 1; }
+      if(speechOffsetToWordIdx[mid].offset <= charIndex){ ans = mid; lo = mid + 1; }
       else { hi = mid - 1; }
     }
-    return ans;
+    return speechOffsetToWordIdx[ans].idx;
   }
+
+  let wordDurationMs = []; // estimated spoken duration of each word (letters only, excludes gap)
 
   function computeWordTiming(){
     wordStartMs = [];
+    wordDurationMs = [];
     let t = 0;
     const MS_PER_CHAR = 58;
     const MS_PER_WORD_GAP = 60;
     words.forEach(w => {
       wordStartMs.push(t);
-      const punctuationPause = /[,.;:!?]$/.test(w) ? 180 : 0;
-      t += w.length * MS_PER_CHAR + MS_PER_WORD_GAP + punctuationPause;
+      if(!w.speakable){
+        // not spoken: zero duration, ticker passes straight through it
+        wordDurationMs.push(0);
+        return;
+      }
+      const punctuationPause = /[,.;:!?]$/.test(w.text) ? 180 : 0;
+      const duration = w.text.length * MS_PER_CHAR;
+      wordDurationMs.push(duration);
+      t += duration + MS_PER_WORD_GAP + punctuationPause;
     });
+  }
+
+  // Anchor point the continuous ticker uses to compute "where are we now".
+  // anchorWordIdx/anchorTimeMs let us re-sync precisely whenever a real
+  // onboundary event fires, while the ticker fills in the letters between events.
+  let anchorWordIdx = 0;
+  let anchorTimeMs = 0;     // wordStartMs[anchorWordIdx] at the moment of anchoring
+  let anchorPerfTime = 0;   // performance.now() at the moment of anchoring
+
+  function setAnchor(wordIdx){
+    anchorWordIdx = wordIdx;
+    anchorTimeMs = wordStartMs[wordIdx] || 0;
+    anchorPerfTime = performance.now();
   }
 
   function clearFallbackTimer(){
     if(fallbackTimer){ clearInterval(fallbackTimer); fallbackTimer = null; }
   }
 
-  function startFallbackTimer(){
+  // continuous ticker: always computes "now" from the anchor (last known-good
+  // word start time + elapsed time since then), then derives which word and
+  // how far into that word's letters we should be. Runs regardless of whether
+  // onboundary ever fires — onboundary just makes the anchor more accurate.
+  function startTicker(){
     clearFallbackTimer();
-    fallbackIdx = -1;
     fallbackTimer = setInterval(() => {
-      if(usingBoundaryEvents) return;
-      const elapsed = (performance.now() - speechStartTime) * currentRate;
-      let idx = fallbackIdx;
-      while(idx + 1 < wordStartMs.length && wordStartMs[idx + 1] <= elapsed){ idx++; }
-      if(idx !== fallbackIdx && idx >= 0){
-        fallbackIdx = idx;
-        highlightWord(idx);
-      }
-    }, 70);
+      const elapsedSinceAnchor = (performance.now() - anchorPerfTime) * currentRate;
+      const nowMs = anchorTimeMs + elapsedSinceAnchor;
+
+      // find current word: last word whose start time <= nowMs
+      let idx = anchorWordIdx;
+      while(idx + 1 < wordStartMs.length && wordStartMs[idx + 1] <= nowMs){ idx++; }
+      // guard against drifting before the anchor word (shouldn't normally happen)
+      while(idx > 0 && wordStartMs[idx] > nowMs){ idx--; }
+
+      // non-speakable words (e.g. Chinese) are never spoken, so they should
+      // never appear as "current" — treat passing over them as instantly read
+      // and resolve forward to the next speakable word for highlighting.
+      let highlightIdx = idx;
+      while(highlightIdx < words.length && !words[highlightIdx].speakable){ highlightIdx++; }
+      if(highlightIdx >= words.length) highlightIdx = words.length - 1;
+
+      const wordStart = wordStartMs[highlightIdx] || 0;
+      const wordDur = wordDurationMs[highlightIdx] || 1;
+      const intoWord = nowMs - wordStart;
+      const fraction = Math.max(0, Math.min(1, intoWord / wordDur));
+
+      fallbackIdx = highlightIdx;
+      highlightLetters(highlightIdx, fraction);
+    }, 40);
   }
 
   function startSpeech(){
@@ -673,53 +792,50 @@ You can paste multiple paragraphs — they'll keep their original line breaks.">
       synth.resume();
       isPaused = false;
       setPlayingUI(true);
-      if(!usingBoundaryEvents){
-        speechStartTime = performance.now() - (wordStartMs[Math.max(fallbackIdx,0)] || 0) / currentRate;
-      }
+      // re-anchor from wherever we paused so the ticker resumes smoothly
+      setAnchor(Math.max(fallbackIdx, 0));
+      startTicker();
       return;
     }
 
     synth.cancel();
     clearFallbackTimer();
 
-    utterance = new SpeechSynthesisUtterance(fullText);
+    utterance = new SpeechSynthesisUtterance(speechText || fullText);
     const vIdx = voiceSelect.value;
     if(voices[vIdx]) utterance.voice = voices[vIdx];
     currentRate = parseFloat(rateSlider.value);
     utterance.rate = currentRate;
     utterance.lang = (voices[vIdx] && voices[vIdx].lang) || 'en-US';
 
-    usingBoundaryEvents = false;
-    boundaryFiredOnce = false;
     computeWordTiming();
+    lastWordIdx = -1;
+    lastScrolledIdx = -1;
 
     utterance.onboundary = (e) => {
       if(e.name === 'word' || e.name === undefined || e.charIndex !== undefined){
-        if(!boundaryFiredOnce){
-          boundaryFiredOnce = true;
-          usingBoundaryEvents = true;
-          clearFallbackTimer();
-        }
-        const idx = findWordIndexByCharIndex(e.charIndex);
-        fallbackIdx = idx;
-        highlightWord(idx);
+        const idx = findWordIndexBySpeechCharIndex(e.charIndex);
+        // re-anchor the ticker to this confirmed position so any drift
+        // between estimated and real timing gets corrected continuously
+        setAnchor(idx);
       }
     };
 
     utterance.onstart = () => {
       setPlayingUI(true);
-      speechStartTime = performance.now();
-      setTimeout(() => {
-        if(!boundaryFiredOnce) startFallbackTimer();
-      }, 400);
+      setAnchor(0);
+      startTicker();
     };
 
     utterance.onend = () => {
       clearFallbackTimer();
       setPlayingUI(false);
       statusText.textContent = '朗讀完成';
-      const spans = prose.querySelectorAll('.word');
-      spans.forEach(s => { s.classList.remove('current'); s.classList.add('read'); });
+      prose.querySelectorAll('.word').forEach(w => {
+        w.classList.remove('current');
+        w.classList.add('read');
+        w.querySelectorAll('.letter').forEach(l => { l.classList.remove('lit','tip'); });
+      });
       progressFill.style.width = '100%';
     };
 
@@ -745,10 +861,9 @@ You can paste multiple paragraphs — they'll keep their original line breaks.">
     synth.cancel();
     clearFallbackTimer();
     isPaused = false;
-    usingBoundaryEvents = false;
-    boundaryFiredOnce = false;
     fallbackIdx = -1;
     lastScrolledIdx = -1;
+    lastWordIdx = -1;
     setPlayingUI(false);
     clearHighlights();
     progressFill.style.width = '0%';
